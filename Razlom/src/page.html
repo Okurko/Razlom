@@ -1,0 +1,116 @@
+<title>Разлом: песочница</title>
+<meta name="claude:search" content="3D-песочница от первого лица в браузере: спавн союзников, врагов и монстров, стройка, магнитная перчатка, техника и режим выживания по волнам. Жанр: physics sandbox shooter, управление с клавиатуры и телефона.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@500;700&display=swap">
+<style>
+/* Игра в одной тёмной теме: сцена на весь экран, приборы по краям */
+:root{ --ink:#0d1114; --panel:rgba(14,19,23,.82); --line:#34414a; --text:#e9eef0; --dim:#93a4ad; --amber:#ffab1f; --free:#2fd6b0; --foe:#ff5a45; --swarm:#c6e03a;
+  --display:'Russo One','Arial Black',sans-serif; --body:'Exo 2','Segoe UI',sans-serif; color-scheme:dark; }
+*{ box-sizing:border-box; margin:0; padding:0; }
+html,body{ height:100%; overflow:hidden; background:var(--ink); color:var(--text); font-family:var(--body); font-weight:500; user-select:none; -webkit-user-select:none; touch-action:none; }
+[hidden]{ display:none !important; }
+canvas{ display:block; }
+body>canvas{ position:fixed; inset:0; }
+body.aiming>canvas{ cursor:none; }
+button{ font:inherit; color:inherit; cursor:pointer; }
+button:focus-visible,input:focus-visible,textarea:focus-visible{ outline:2px solid var(--amber); outline-offset:2px; }
+#hud{ position:fixed; inset:0; pointer-events:none; }
+#vignette{ position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,10,.85)); }
+#cross{ position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px; border-radius:50%; background:var(--amber); box-shadow:0 0 0 1px rgba(0,0,0,.6); }
+#cross.hit{ width:18px; height:18px; margin:-9px; background:none; border:2px solid #fff; transform:rotate(45deg); border-radius:2px; }
+#weapons{ position:absolute; top:max(10px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:4px; pointer-events:auto; max-width:calc(100vw - 340px); overflow-x:auto; scrollbar-width:none; }
+.slot{ background:var(--panel); border:1px solid var(--line); border-bottom-width:3px; padding:5px 9px; font-size:12px; white-space:nowrap; display:flex; gap:6px; align-items:baseline; }
+.slot i{ font-style:normal; color:var(--dim); font-family:var(--display); font-size:10px; }
+.slot[aria-pressed=true]{ border-color:var(--amber); background:rgba(255,171,31,.22); }
+#menu-btn{ position:absolute; top:max(10px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); pointer-events:auto; background:var(--amber); color:#14100a; border:0; padding:9px 16px; font-family:var(--display); font-size:14px; }
+#radar{ position:absolute; top:max(10px,env(safe-area-inset-top)); left:max(12px,env(safe-area-inset-left)); width:140px; height:140px; border-radius:50%; background:var(--panel); border:1px solid var(--line); }
+.gauge{ position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); background:var(--panel); border:1px solid var(--line); padding:10px 14px; font-variant-numeric:tabular-nums; }
+#vitals{ left:max(12px,env(safe-area-inset-left)); display:grid; gap:6px; width:230px; }
+.vital{ display:grid; grid-template-columns:52px 1fr 42px; align-items:center; gap:8px; font-size:11px; color:var(--dim); }
+.vital b{ font-family:var(--display); font-weight:400; font-size:18px; color:var(--text); text-align:right; }
+.bar{ height:8px; background:#222b31; } .bar div{ height:100%; background:var(--free); } #ap-fill{ background:var(--amber); }
+#gun{ right:max(12px,env(safe-area-inset-right)); text-align:right; min-width:150px; }
+#wname{ font-size:12px; color:var(--dim); } #ammo{ font-family:var(--display); font-size:24px; color:var(--amber); }
+.pill{ position:absolute; left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line); padding:6px 14px; font-size:13px; white-space:nowrap; }
+#hint{ bottom:max(96px,env(safe-area-inset-bottom)); border-color:var(--amber); }
+#wave{ top:60px; font-family:var(--display); }
+#toast{ top:100px; opacity:0; transition:opacity .2s; } #toast.on{ opacity:1; }
+#feed{ position:absolute; right:max(12px,env(safe-area-inset-right)); top:60px; display:grid; gap:4px; justify-items:end; font-size:12px; }
+.feed-line{ background:var(--panel); padding:3px 9px; color:var(--foe); }
+#menu{ position:fixed; z-index:30; top:max(56px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right)); bottom:12px; width:min(380px,calc(100vw - 24px)); background:rgba(13,17,20,.95); border:1px solid var(--amber); display:flex; flex-direction:column; touch-action:pan-y; }
+#tabs{ display:flex; border-bottom:1px solid var(--line); }
+.sb{ background:#1b2329; border:1px solid var(--line); border-left:3px solid var(--line); padding:8px 10px; font-size:13px; text-align:left; min-width:0; }
+.sb:hover{ border-color:var(--amber); }
+.sb.tab{ flex:1; border:0; border-bottom:3px solid transparent; background:none; padding:9px 2px; text-align:center; font-size:12px; color:var(--dim); }
+.sb.tab[aria-selected=true]{ color:var(--text); border-bottom-color:var(--amber); }
+#menu-close{ background:none; border:0; border-left:1px solid var(--line); padding:0 12px; font-size:18px; }
+#pages{ overflow-y:auto; padding:4px 12px 16px; touch-action:pan-y; }
+#menu h3{ font-family:var(--display); font-weight:400; font-size:12px; color:var(--amber); margin:14px 0 7px; }
+.grid{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.t-free{ border-left-color:var(--free); } .t-corps{ border-left-color:var(--foe); } .t-swarm{ border-left-color:var(--swarm); }
+.danger{ border-left-color:var(--foe); color:#ffb4aa; } .primary{ background:var(--amber); color:#14100a; font-weight:700; }
+.toggle[aria-pressed=true]{ background:#12443a; border-color:var(--free); }
+.note{ font-size:12px; color:var(--dim); margin-top:10px; line-height:1.5; }
+#volume{ width:100%; accent-color:var(--amber); }
+#savebox{ width:100%; margin-top:8px; background:#0a0d0f; color:var(--text); border:1px solid var(--line); padding:8px; font:11px monospace; user-select:text; -webkit-user-select:text; resize:vertical; }
+.screen{ position:fixed; inset:0; z-index:50; display:flex; overflow-y:auto; touch-action:pan-y; padding:24px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left)); }
+.screen>div{ margin:auto; text-align:center; max-width:640px; }
+#start{ background:linear-gradient(rgba(8,11,14,.55),rgba(8,11,14,.9)); }
+h1{ font-family:var(--display); font-weight:400; font-size:clamp(52px,13vw,120px); letter-spacing:.04em; line-height:.95; color:var(--amber); text-shadow:0 6px 0 rgba(0,0,0,.45); }
+.sub{ font-family:var(--display); font-size:clamp(14px,3vw,20px); letter-spacing:.3em; margin:6px 0 22px; }
+.keys{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:4px 18px; text-align:left; font-size:13px; margin-bottom:24px; color:var(--dim); }
+.keys b{ color:var(--text); }
+.cta{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.cta button{ font-family:var(--display); font-size:17px; padding:14px 34px; border:2px solid var(--amber); background:var(--amber); color:#14100a; }
+.cta button+button{ background:transparent; color:var(--amber); }
+#death{ background:rgba(60,6,2,.75); } #death h2{ font-family:var(--display); font-weight:400; font-size:44px; margin-bottom:10px; } #death p{ margin-bottom:22px; }
+#touch{ display:none; }
+body.touch #touch{ display:block; position:fixed; inset:0; pointer-events:none; }
+#joy{ position:absolute; left:max(18px,env(safe-area-inset-left)); bottom:max(130px,env(safe-area-inset-bottom)); width:130px; height:130px; border-radius:50%; border:2px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08); pointer-events:auto; }
+#stick{ position:absolute; left:38px; top:38px; width:50px; height:50px; border-radius:50%; background:var(--amber); opacity:.8; }
+.tb{ position:absolute; width:58px; height:58px; border-radius:50%; background:var(--panel); border:2px solid var(--amber); font-size:11px; font-weight:700; pointer-events:auto; touch-action:none; }
+#t-fire{ right:18px; bottom:130px; width:78px; height:78px; background:rgba(255,100,20,.65); }
+#t-jump{ right:108px; bottom:120px; } #t-alt{ right:26px; bottom:220px; } #t-use{ right:96px; bottom:195px; } #t-reload{ right:172px; bottom:150px; }
+body.touch #weapons{ top:auto; bottom:max(76px,env(safe-area-inset-bottom)); max-width:calc(100vw - 24px); }
+body.touch #radar{ width:96px; height:96px; }
+body.touch #vitals{ width:190px; padding:7px 10px; } body.touch #gun{ min-width:0; padding:7px 10px; }
+body.touch #hint{ bottom:auto; top:135px; }
+@media (max-width:760px){ body:not(.touch) #weapons{ top:auto; bottom:100px; max-width:calc(100vw - 24px); } #vitals{ width:180px; } #gun{ min-width:0; } #wave{ top:auto; bottom:300px; font-size:12px; } }
+</style>
+<div id="hud">
+  <div id="vignette"></div>
+  <div id="cross"></div>
+  <canvas id="radar" width="140" height="140" aria-label="Радар"></canvas>
+  <div id="weapons"></div>
+  <button id="menu-btn" type="button">МЕНЮ</button>
+  <div id="feed"></div>
+  <div id="wave" class="pill" hidden></div>
+  <div id="toast" class="pill" role="status"></div>
+  <div id="hint" class="pill" hidden></div>
+  <div id="vitals" class="gauge">
+    <div class="vital">Здоровье<div class="bar"><div id="hp-fill"></div></div><b id="hp">100</b></div>
+    <div class="vital">Броня<div class="bar"><div id="ap-fill"></div></div><b id="ap">100</b></div>
+  </div>
+  <div id="gun" class="gauge"><div id="wname"></div><div id="ammo"></div></div>
+</div>
+<div id="touch">
+  <div id="joy"><div id="stick"></div></div>
+  <button type="button" class="tb" id="t-fire">ОГОНЬ</button><button type="button" class="tb" id="t-alt">ПКМ</button>
+  <button type="button" class="tb" id="t-jump">ПРЫЖОК</button><button type="button" class="tb" id="t-use">E</button><button type="button" class="tb" id="t-reload">ЗАРЯД</button>
+</div>
+<div id="menu" hidden>
+  <div style="display:flex"><div id="tabs" style="flex:1"></div><button id="menu-close" type="button" aria-label="Закрыть меню">✕</button></div>
+  <div id="pages"></div>
+</div>
+<div id="start" class="screen"><div>
+  <h1>РАЗЛОМ</h1>
+  <p class="sub">ПЕСОЧНИЦА</p>
+  <div class="keys">
+    <span><b>Мышь</b> обзор, кнопки держать не нужно</span><span><b>WASD</b> ходьба, <b>Shift</b> бег</span><span><b>Пробел</b> прыжок</span>
+    <span><b>ЛКМ</b> огонь, <b>ПКМ</b> прицел / захват</span><span><b>1–0</b> и колесо: оружие</span>
+    <span><b>Q</b> меню спавна</span><span><b>E</b> сесть в технику</span>
+    <span><b>R</b> перезарядка, <b>Z</b> отмена</span><span><b>F</b> полёт (<b>C</b> вниз)</span>
+  </div>
+  <div class="cta"><button id="start-btn" type="button">ИГРАТЬ</button><button id="start-wave" type="button">ВЫЖИВАНИЕ</button></div>
+  <p class="note">На телефоне: джойстик слева, обзор свайпом, кнопки справа.</p>
+</div></div>
+<div id="death" class="screen" hidden><div><h2>ПОРАЖЕНИЕ</h2><p id="death-text"></p><div class="cta"><button id="respawn" type="button">ВОЗРОДИТЬСЯ</button></div></div></div>
