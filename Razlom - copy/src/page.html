@@ -1,6 +1,4 @@
-<title>Разлом: песочница</title>
-<meta name="claude:search" content="3D-песочница от первого лица в браузере: спавн союзников, врагов и монстров, стройка, магнитная перчатка, техника и режим выживания по волнам. Жанр: physics sandbox shooter, управление с клавиатуры и телефона.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Exo+2:wght@500;700&display=swap">
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Разлом 2.2 — Прорыв</title>
 <style>
 /* Игра в одной тёмной теме: сцена на весь экран, приборы по краям */
 :root{ --ink:#0d1114; --panel:rgba(14,19,23,.82); --line:#34414a; --text:#e9eef0; --dim:#93a4ad; --amber:#ffab1f; --free:#2fd6b0; --foe:#ff5a45; --swarm:#c6e03a;
@@ -17,6 +15,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{ outline:2px sol
 #vignette{ position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,10,.85)); }
 #grade{ position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at center,transparent 58%,rgba(3,7,12,.32) 100%); }
 #cross{ position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px; border-radius:50%; background:var(--amber); box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 10px rgba(255,171,31,.75); }
+body.photomode #hud{ display:none; }
+.achrow{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 11px; border:1px solid var(--line); border-left:3px solid var(--line); border-radius:8px; margin-top:6px; background:#1b2329; font-size:13px; }
+.achrow .achprog{ color:var(--dim); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.achrow.open{ border-color:var(--amber); background:rgba(255,171,31,.14); }
+.achrow.open .achname{ color:var(--amber); }
+.achrow.open .achprog{ color:var(--amber); }
 body.zoomed #cross{ width:16px; height:16px; margin:-8px; background:transparent; border:2px solid var(--amber); }
 #cross.hit{ width:18px; height:18px; margin:-9px; background:none; border:2px solid #fff; transform:rotate(45deg); border-radius:2px; }
 #compass{ position:absolute; top:max(52px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:min(320px,42vw); height:24px; background:var(--panel); border:1px solid var(--line); border-radius:999px; pointer-events:none; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
@@ -71,7 +75,7 @@ body.zoomed #cross{ width:16px; height:16px; margin:-8px; background:transparent
 .toggle[aria-pressed=true]{ background:#12443a; border-color:var(--free); }
 .note{ font-size:12px; color:var(--dim); margin-top:10px; line-height:1.5; }
 #volume{ width:100%; accent-color:var(--amber); }
-#savebox{ width:100%; margin-top:8px; background:#0a0d0f; color:var(--text); border:1px solid var(--line); padding:8px; font:11px monospace; user-select:text; -webkit-user-select:text; resize:vertical; }
+#savebox,#netbox{ width:100%; margin-top:8px; background:#0a0d0f; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px; font:11px monospace; user-select:text; -webkit-user-select:text; resize:vertical; }
 .screen{ position:fixed; inset:0; z-index:50; display:flex; overflow-y:auto; touch-action:pan-y; padding:24px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left)); }
 .screen>div{ margin:auto; text-align:center; max-width:640px; }
 #start{ background:linear-gradient(rgba(8,11,14,.55),rgba(8,11,14,.9)); }
@@ -99,10 +103,12 @@ body.touch #spawn-btn{ right:calc(max(12px,env(safe-area-inset-right)) + 108px);
 body.touch .slot{ padding:10px 12px; font-size:13px; }
 #t-down{ display:none; }
 body.touch.flying #t-down{ display:block; right:172px; bottom:225px; }
-@media (max-width:900px){ .slot span{ display:none; } .slot[aria-pressed="true"] span{ display:inline; } }
+@media (max-width:1500px){ .slot{ padding:5px 7px; } .slot span{ display:none; } .slot[aria-pressed="true"] span{ display:inline; } }
 @media (max-width:760px){ body:not(.touch) #weapons{ top:auto; bottom:100px; max-width:calc(100vw - 24px); } #vitals{ width:180px; } #gun{ min-width:0; } #wave{ top:auto; bottom:300px; font-size:12px; } #feed{ top:88px; } #compass{ width:52vw; } }
-</style>
+/*UI*/
+</style></head><body class="front">
 <div id="hud">
+  <div id="task" hidden><small></small><strong></strong><div><i></i></div></div><div id="way" hidden><b></b><span></span></div><div id="numbers"></div><div id="streak" hidden></div><div id="abilities"><button id="dash"><b>X</b> Рывок</button><button id="nova"><b>G</b> Импульс</button></div><div id="scope" hidden></div><div id="loadingBar" hidden></div>
   <div id="grade"></div>
   <div id="vignette"></div>
   <div id="cross"></div>
@@ -113,7 +119,7 @@ body.touch.flying #t-down{ display:block; right:172px; bottom:225px; }
   <button id="spawn-btn" type="button" title="Спавн (Q) — игра не останавливается">СПАВН</button>
   <button id="menu-btn" type="button" title="Игровое меню (P) — пауза, настройки, сохранения">МЕНЮ</button>
   <div id="feed"></div>
-  <div id="wave" class="pill" hidden></div>
+  <div id="anomaly" class="pill" hidden></div><div id="wave" class="pill" hidden></div>
   <div id="toast" class="pill" role="status"></div>
   <div id="hint" class="pill" hidden></div>
   <div id="capture-hint" class="pill" hidden>Кликните по экрану, чтобы захватить мышь</div>
@@ -137,17 +143,46 @@ body.touch.flying #t-down{ display:block; right:172px; bottom:225px; }
   <div class="menu-head"><div class="menu-title">МЕНЮ</div><div id="game-tabs" class="tabs"></div><button id="menu-close" class="menu-close" type="button" aria-label="Закрыть меню">✕</button></div>
   <div id="game-pages" class="pages"></div>
 </div>
-<div id="start" class="screen"><div>
-  <h1>РАЗЛОМ</h1>
-  <p class="sub">ПЕСОЧНИЦА</p>
-  <div class="keys">
-    <span><b>Мышь</b> обзор, кнопки держать не нужно</span><span><b>WASD</b> ходьба, <b>Shift</b> бег</span><span><b>Пробел</b> прыжок</span>
-    <span><b>ЛКМ</b> огонь, <b>ПКМ</b> прицел / захват</span><span><b>1–0</b>, колесо и <b>[ ]</b>: оружие</span>
-    <span><b>Q</b> спавн (без паузы)</span><span><b>E</b> сесть в технику</span>
-    <span><b>P / Esc</b> игровое меню — пауза и настройки</span>
-    <span><b>R</b> перезарядка, <b>Z</b> отмена</span><span><b>F</b> полёт (<b>C</b> вниз)</span>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="rifticon" viewBox="0 0 32 32"><path d="M15 2 3 9v14l9 5M20 5l9 5v13l-13 7"/><path fill="currentColor" stroke="none" d="m21 0-13 18h7L11 32l13-19h-7z"/></symbol>
+<symbol id="cube" viewBox="0 0 32 32"><path d="m16 2 13 7v14l-13 7-13-7V9zM3 9l13 7 13-7M16 16v14M9 6l14 7v5"/></symbol>
+<symbol id="skull" viewBox="0 0 32 32"><path d="m10 23-6-3V10l6-7h12l6 7v10l-6 3v6H10zm6 1v5"/><path fill="currentColor" stroke="none" d="m8 12 6 3v3H8zm16 0-6 3v3h6zm-8 6-2 4h4z"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M10 2h4l1 3 2 1 3-.5 2 3-2 2v3l2 2-2 3-3-.5-2 1-1 3h-4l-1-3-2-1-3 .5-2-3 2-2v-3l-2-2 2-3 3 .5 2-1z"/><circle cx="12" cy="12" r="3.6"/></symbol>
+<symbol id="keysicon" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M4 9h2m2 0h2m2 0h2m2 0h3M5 12h2m2 0h2m2 0h2m2 0h2M7 15h10"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12v5a6 7 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v6m-5 0h10"/></symbol>
+</defs></svg>
+<section id="start">
+ <div id="sparks"></div>
+ <nav><button id="audioKey" title="Звук" aria-label="Звук"><svg><use href="#sound"/></svg></button><button id="full" title="На весь экран" aria-label="На весь экран"><svg><use href="#expand"/></svg></button></nav>
+ <main>
+  <h1 aria-label="РАЗЛОМ">
+   <svg viewBox="0 0 531 113" fill="currentColor" role="img" aria-label="РАЗЛОМ">
+    <g transform="translate(8,10) skewX(-5)" fill-rule="evenodd">
+     <path d="M0 0H64L75 11V54L64 65H25V92H0ZM25 21V44H50V21Z"/>
+     <path d="M76 92L94 0H135L157 92H130L127 75H102L99 92ZM106 54H123L116 20H113Z"/>
+     <path d="M161 0H225L236 11V36L227 45L236 54V81L225 92H158V71H211V55H174V35H211V21H161Z"/>
+     <path d="M274 0H335V92H310V22H291L274 92H248Z"/>
+     <path d="M344 11L355 0H411L422 11V81L411 92H355L344 81ZM369 22V70H397V22Z"/>
+     <path d="M431 0H460L478 40L496 0H525V92H501V43L487 75H469L455 43V92H431Z"/>
+    </g>
+    <path fill="#ff732f" d="M276 0L247 53H259L222 113L241 62H230Z"/>
+   </svg>
+  </h1>
+  <div class="kicker"><i></i> ВЫБОР РЕЖИМА <em></em></div>
+  <div class="modes">
+   <button class="mode" id="start-raid"><svg><use href="#rifticon"/></svg><span>Прорыв<small>Захвати три маяка и уничтожь Архонта</small></span><svg><use href="#arrow"/></svg></button>
+   <button class="mode" id="start-btn"><svg><use href="#cube"/></svg><span>Песочница<small>Строй, создавай отряды и управляй техникой</small></span><svg><use href="#arrow"/></svg></button>
+   <button class="mode" id="start-wave"><svg><use href="#skull"/></svg><span>Выживание<small>Сдерживай волны врагов и бей рекорды</small></span><svg><use href="#arrow"/></svg></button>
   </div>
-  <div class="cta"><button id="start-btn" type="button">ИГРАТЬ</button><button id="start-wave" type="button">ВЫЖИВАНИЕ</button></div>
-  <p class="note">На телефоне: джойстик слева (до упора — бег), обзор свайпом, кнопки справа. В полёте кнопка «ВНИЗ» спускает.</p>
-</div></div>
-<div id="death" class="screen" hidden><div><h2>ПОРАЖЕНИЕ</h2><p id="death-text"></p><div class="cta"><button id="respawn" type="button">ВОЗРОДИТЬСЯ</button></div></div></div>
+  <footer><button id="config"><svg><use href="#gear"/></svg>Настройки</button><button id="manual"><svg><use href="#keysicon"/></svg>Управление</button><button id="career"><svg><use href="#trophy"/></svg>Статистика</button></footer>
+ </main>
+ <aside><i></i> ВЕРСИЯ 2.2</aside>
+</section>
+<dialog id="dialog"><header><h2></h2><button aria-label="Закрыть" id="back">✕</button></header><article></article></dialog>
+<div id="choice" class="screen" hidden><div><div class="micro">МАЯК АКТИВЕН</div><h2>ВЫБЕРИ УСИЛЕНИЕ</h2><div id="cards"></div></div></div>
+<div id="death" class="screen" hidden><div><h2>ПОРАЖЕНИЕ</h2><p id="death-text"></p><div class="cta"><button id="respawn" type="button">ВОЗРОДИТЬСЯ</button><button id="to-title">В МЕНЮ</button></div></div></div>
+<div id="boot" hidden><i></i> ЗАГРУЗКА СЕКТОРА</div>
